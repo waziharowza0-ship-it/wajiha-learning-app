@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wajiha's Learning and Playing App</title>
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0; font-family: "Noto Sans Bengali", "Nirmala UI", sans-serif;
+    background: linear-gradient(180deg, #ffe4f1, #d8f3ff);
+    min-height: 100vh; padding: 16px; box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 16px);
+  }
+  h1 { text-align: center; color: #6a3d9a; font-size: 22px; margin: 8px 0; }
+  .stars { text-align: center; font-size: 26px; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .card {
+    background: #fff; border: none; border-radius: 20px; padding: 14px 6px;
+    box-shadow: 0 4px 10px rgba(0,0,0,.12); cursor: pointer; text-align: center;
+    transition: transform .15s;
+  }
+  .card:active { transform: scale(.94); }
+  .glyph { font-size: 44px; color: #d6336c; display: block; }
+  .emoji { font-size: 30px; display: block; }
+  .word { font-size: 16px; color: #333; display: block; margin-top: 4px; }
+  .done { text-align: center; font-size: 20px; margin-top: 16px; color: #2b8a3e; }
+  .burst { position: fixed; font-size: 40px; pointer-events: none; animation: up 1s ease-out forwards; }
+  @keyframes up { to { transform: translateY(-120px); opacity: 0; } }
+</style>
+</head>
+<body>
+<h1>Wajiha's Learning and Playing App</h1>
+<div class="stars">⭐ <span id="count">0</span></div>
+<div class="grid" id="grid"></div>
+<div class="done" id="done"></div>
+
+<script>
+const letters = [
+  { g: "অ", w: "অজগর", e: "🐍" }, { g: "আ", w: "আম", e: "🥭" },
+  { g: "ই", w: "ইঁদুর", e: "🐭" }, { g: "ঈ", w: "ঈগল", e: "🦅" },
+  { g: "উ", w: "উট", e: "🐪" },   { g: "ঊ", w: "ঊষা", e: "🌅" },
+  { g: "ঋ", w: "ঋষি", e: "🧙" },  { g: "এ", w: "এলাচ", e: "🌿" },
+  { g: "ঐ", w: "ঐরাবত", e: "🐘" }, { g: "ও", w: "ওল", e: "🍠" },
+  { g: "ঔ", w: "ঔষধ", e: "💊" }
+];
+
+const learned = new Set();
+const grid = document.getElementById("grid");
+const countEl = document.getElementById("count");
+const doneEl = document.getElementById("done");
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "bn-BD";
+  u.rate = 0.85;
+  u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+function burst(x, y) {
+  const s = document.createElement("div");
+  s.className = "burst";
+  s.textContent = "⭐";
+  s.style.left = x + "px";
+  s.style.top = y + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1000);
+}
+
+letters.forEach(l => {
+  const b = document.createElement("button");
+  b.className = "card";
+  b.innerHTML = `<span class="glyph">${l.g}</span><span class="emoji">${l.e}</span><span class="word">${l.w}</span>`;
+  b.addEventListener("click", ev => {
+    speak(`${l.g}, ${l.w}`);
+    if (!learned.has(l.g)) {
+      learned.add(l.g);
+      countEl.textContent = learned.size;
+      burst(ev.clientX - 20, ev.clientY - 20);
+      if (learned.size === letters.length) {
+        doneEl.textContent = "🏆 সব স্বরবর্ণ শেখা হয়ে গেছে! দারুণ হয়েছে!";
+        speak("অসাধারণ! তুমি সব স্বরবর্ণ শিখে ফেলেছ!");
+      }
+    }
+  });
+  grid.appendChild(b);
+});
+</script>
+</body>
+</html>
