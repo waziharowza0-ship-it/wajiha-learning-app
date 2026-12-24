@@ -5,82 +5,468 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wajiha's Learning and Playing App</title>
 <style>
-  :root { color-scheme: light; }
-  * { -webkit-tap-highlight-color: transparent; }
+  * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
   body {
-    margin: 0; font-family: "Noto Sans Bengali", "Nirmala UI", sans-serif;
-    background: linear-gradient(180deg, #ffe4f1, #d8f3ff);
-    min-height: 100vh; padding: 12px; box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 12px); user-select: none;
+    margin: 0; min-height: 100vh; overflow-x: hidden; user-select: none;
+    font-family: "Noto Sans Bengali", "Nirmala UI", sans-serif;
+    background: linear-gradient(170deg, #ffe3f0 0%, #e3f0ff 50%, #e9ffe9 100%);
+    padding: 12px; padding-top: env(safe-area-inset-top, 12px);
+    position: relative;
   }
-  h1 { text-align: center; color: #6a3d9a; font-size: 21px; margin: 6px 0; }
+  .bubble {
+    position: fixed; border-radius: 50%; opacity: .35; pointer-events: none; z-index: 0;
+    background: radial-gradient(circle at 30% 30%, #fff, rgba(255,255,255,.2));
+    animation: float 12s ease-in-out infinite;
+  }
+  @keyframes float { 50% { transform: translateY(-30px) translateX(12px); } }
+
+  .wrap { position: relative; z-index: 1; }
+  header { text-align: center; }
+  .mascot { font-size: 56px; display: inline-block; animation: bounce 2.4s ease-in-out infinite; cursor: pointer; filter: drop-shadow(0 6px 4px rgba(0,0,0,.2)); }
+  @keyframes bounce { 50% { transform: translateY(-8px) rotate(6deg); } }
+  h1 {
+    margin: 4px 0 8px; font-size: 22px; text-align: center;
+    background: linear-gradient(90deg, #ff6b9d, #7048e8, #339af0);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .bar span { font-size: 22px; }
-  button { font-family: inherit; }
-  .small { border: none; border-radius: 14px; padding: 8px 10px; background: #fff; font-size: 14px; box-shadow: 0 3px 6px rgba(0,0,0,.12); }
-  .tabs { display: flex; gap: 6px; overflow-x: auto; margin: 10px 0; padding-bottom: 4px; }
-  .tab { border: none; border-radius: 16px; padding: 8px 12px; background: #fff; font-size: 15px; white-space: nowrap; box-shadow: 0 3px 6px rgba(0,0,0,.1); }
-  .tab.on { background: #7048e8; color: #fff; }
-  .msg { text-align: center; font-size: 17px; color: #2b8a3e; min-height: 24px; margin: 6px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .grid.simple { grid-template-columns: repeat(2, 1fr); }
-  .card {
-    position: relative; background: #fff; border: none; border-radius: 22px; padding: 12px 4px;
-    box-shadow: 0 6px 0 rgba(0,0,0,.12), 0 8px 16px rgba(0,0,0,.1);
-    text-align: center; cursor: pointer; transform-style: preserve-3d; transition: transform .15s;
+  .pill {
+    border: none; border-radius: 20px; padding: 9px 13px; font-size: 14px; font-family: inherit;
+    background: #fff; color: #333; box-shadow: 0 5px 0 #d0d7e8, 0 8px 12px rgba(0,0,0,.1);
   }
-  .card:active { transform: translateY(4px) scale(.96); }
-  .card.learned::after { content: '⭐'; position: absolute; top: -8px; right: -4px; font-size: 20px; }
-  .card.recording { outline: 3px solid #fa5252; }
-  .glyph { display: block; font-size: 42px; color: #d6336c; text-shadow: 0 3px 0 #ffd6e7; }
-  .emoji { display: block; font-size: 30px; animation: bob 2s ease-in-out infinite; }
-  .word { display: block; font-size: 15px; color: #333; margin-top: 4px; }
-  .simple .glyph { font-size: 68px; }
-  .simple .emoji { font-size: 58px; }
-  .rec { position: absolute; bottom: 2px; left: 2px; border: none; background: none; font-size: 16px; }
-  .pop { animation: pop .4s; }
-  @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.15) rotate(-3deg); } 100% { transform: scale(1); } }
-  @keyframes bob { 50% { transform: translateY(-5px); } }
+  .pill:active { transform: translateY(3px); box-shadow: 0 2px 0 #d0d7e8; }
+  .starpill {
+    background: linear-gradient(135deg, #ffd43b, #fab005); color: #5c3b00; font-weight: 700;
+    border-radius: 20px; padding: 9px 16px; font-size: 18px; box-shadow: 0 5px 0 #d9a000;
+  }
+
+  #parent { display: none; background: #fff; border-radius: 18px; padding: 12px; margin-top: 10px; text-align: center; box-shadow: 0 6px 16px rgba(0,0,0,.1); }
+  #parent button { margin: 4px; padding: 9px 12px; border: none; border-radius: 12px; background: #7048e8; color: #fff; font-size: 14px; font-family: inherit; }
+
+  .tabs { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 8px; padding: 4px 2px 8px; }
+  .tab {
+    border: none; border-radius: 18px; padding: 9px 14px; font-size: 14px; font-family: inherit; white-space: nowrap;
+    background: #fff; color: #555; box-shadow: 0 4px 8px rgba(0,0,0,.1); transition: transform .15s;
+  }
+  .tab.on { background: var(--c, #7048e8); color: #fff; transform: scale(1.05); }
+
+  .progress { height: 12px; background: rgba(255,255,255,.7); border-radius: 10px; overflow: hidden; margin: 4px 2px 12px; }
+  #fill { height: 100%; width: 0; background: linear-gradient(90deg, #51cf66, #20c997); border-radius: 10px; transition: width .4s; }
+
+  .msg { text-align: center; font-size: 17px; font-weight: 600; color: #2b8a3e; min-height: 26px; margin: 4px; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid.simple { grid-template-columns: repeat(2, 1fr); }
+
+  .card {
+    --c: #ff6b9d; --cd: #d6336c;
+    position: relative; border: none; border-radius: 24px; padding: 14px 4px 12px;
+    background: linear-gradient(160deg, #ffffff 0%, #f3f6ff 100%);
+    box-shadow: inset 0 2px 0 #fff, 0 8px 0 var(--cd), 0 14px 18px rgba(0,0,0,.15);
+    text-align: center; cursor: pointer; font-family: inherit;
+    transition: transform .12s, box-shadow .12s;
+  }
+  .card:active { transform: translateY(6px); box-shadow: inset 0 2px 0 #fff, 0 2px 0 var(--cd), 0 4px 6px rgba(0,0,0,.15); }
+  .card.learned { outline: 4px solid #ffd43b; outline-offset: -4px; }
+  .card.learned::after {
+    content: '⭐'; position: absolute; top: -10px; right: -6px; font-size: 22px;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.25));
+  }
+  .card.recording { outline: 4px solid #fa5252; }
+  .glyph {
+    display: block; font-size: 42px; line-height: 1.1; color: var(--c);
+    text-shadow: 0 3px 0 rgba(255,255,255,.9), 0 5px 0 var(--cd), 0 8px 10px rgba(0,0,0,.2);
+  }
+  .emoji { display: block; font-size: 30px; margin: 4px 0; filter: drop-shadow(0 4px 3px rgba(0,0,0,.25)); animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-5px) scale(1.05); } }
+  .word { display: block; font-size: 15px; color: #444; font-weight: 600; }
+  .grid.simple .glyph { font-size: 68px; }
+  .grid.simple .emoji { font-size: 60px; }
+  .grid.simple .word { display: none; }
+
+  .rec { position: absolute; bottom: 4px; left: 4px; border: none; background: #fff; border-radius: 50%; width: 30px; height: 30px; font-size: 15px; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+
+  .pop { animation: pop .45s; }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.12) rotate(-3deg); } 100% { transform: scale(1); } }
+
+  .confetti { position: fixed; top: -20px; width: 10px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 60; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
   .burst { position: fixed; font-size: 36px; pointer-events: none; animation: up 1s ease-out forwards; z-index: 50; }
-  @keyframes up { to { transform: translateY(-120px); opacity: 0; } }
-  #parent { display: none; background: #fff; border-radius: 16px; padding: 10px; margin-top: 8px; text-align: center; }
-  #parent button { margin: 4px; padding: 8px 12px; border: none; border-radius: 12px; background: #7048e8; color: #fff; font-size: 14px; }
-  .badges div { background: #fff; border-radius: 14px; padding: 10px; margin: 6px 0; font-size: 17px; }
+  @keyframes up { to { transform: translateY(-120px) scale(1.4); opacity: 0; } }
+
+  .badges { display: block; }
+  .badges .box { background: #fff; border-radius: 18px; padding: 12px; margin: 8px 0; font-size: 17px; box-shadow: 0 6px 12px rgba(0,0,0,.1); }
   .badges .locked { opacity: .45; }
-  .stickers { font-size: 34px; text-align: center; line-height: 1.6; }
-  #block { position: fixed; inset: 0; background: #6a3d9a; color: #fff; display: none; align-items: center; justify-content: center; text-align: center; font-size: 24px; padding: 20px; z-index: 99; }
+  .stickers { font-size: 36px; text-align: center; line-height: 1.6; }
+
+  #block { position: fixed; inset: 0; background: linear-gradient(160deg, #7048e8, #339af0); color: #fff; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 24px; padding: 24px; z-index: 99; }
 </style>
 </head>
 <body>
-<h1>Wajiha's Learning and Playing App</h1>
-<div class="bar">
-  <span>⭐ <b id="stars">0</b></span>
-  <button class="small" id="musicBtn" onclick="toggleMusic()">🎵 গান: বন্ধ</button>
-  <button class="small" id="modeBtn" onclick="toggleMode()">👧 ওয়াজিহা</button>
-  <button class="small" onclick="toggleParent()">⚙️</button>
+<div class="bubble" style="width:80px;height:80px;left:5%;top:10%"></div>
+<div class="bubble" style="width:50px;height:50px;left:80%;top:20%;animation-delay:2s"></div>
+<div class="bubble" style="width:120px;height:120px;left:70%;top:70%;animation-delay:4s"></div>
+<div class="bubble" style="width:40px;height:40px;left:15%;top:80%;animation-delay:1s"></div>
+
+<div class="wrap">
+  <header>
+    <div class="mascot" id="mascot" onclick="mascotHi()">⭐</div>
+    <h1>Wajiha's Learning and Playing App</h1>
+  </header>
+
+  <div class="bar">
+    <span class="starpill">⭐ <span id="stars">0</span></span>
+    <button class="pill" id="musicBtn" onclick="toggleMusic()">🎵 বন্ধ</button>
+    <button class="pill" id="modeBtn" onclick="toggleMode()">👧 ওয়াজিহা</button>
+    <button class="pill" onclick="toggleParent()">⚙️</button>
+  </div>
+
+  <div id="parent">
+    <div><b>অভিভাবক সেটিংস</b></div>
+    <button onclick="setLimit()">⏱️ দৈনিক সময়সীমা</button>
+    <button onclick="toggleRecMode()">🎙️ রেকর্ডিং মোড</button>
+    <button onclick="clearRecs()">🗑️ রেকর্ডিং মুছুন</button>
+    <button onclick="resetToday()">🔄 আজকের সময় রিসেট</button>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="progress"><div id="fill"></div></div>
+  <div class="msg" id="msg"></div>
+  <div id="grid" class="grid"></div>
 </div>
-<div id="parent">
-  <div>অভিভাবক সেটিংস</div>
-  <button onclick="setLimit()">⏱️ দৈনিক সময়সীমা</button>
-  <button onclick="toggleRecMode()">🎙️ রেকর্ডিং মোড</button>
-  <button onclick="clearRecs()">🗑️ রেকর্ডিং মুছুন</button>
-  <button onclick="resetToday()">🔄 আজকের সময় রিসেট</button>
-</div>
-<div class="tabs" id="tabs"></div>
-<div class="msg" id="msg"></div>
-<div class="grid" id="grid"></div>
-<div id="block">আজকের খেলার সময় শেষ হয়েছে। কাল আবার খেলবে! 🌙</div>
+
+<div id="block">আজকের খেলার সময় শেষ হয়েছে।<br>কাল আবার খেলবে! 🌙</div>
 
 <script>
 // ---------- ডেটা ----------
 function mk(prefix, rows, sayFn) {
   return rows.map(([g, w, e]) => ({
-    id: prefix + g, g, w, e,
-    say: sayFn ? sayFn(g, w) : `${g}, ${w}`
+    id: prefix + g, g, w, e, say: sayFn ? sayFn(g, w) : `${g}, ${w}`
   }));
 }
-
 const SECTIONS = {
-  vowel: { name: "স্বরবর্ণ", items: mk("v", [
+  vowel: { name: "স্বরবর্ণ", c: "#ff6b9d", cd: "#d6336c", items: mk("v", [
     ["অ","অজগর","🐍"],["আ","আম","🥭"],["ই","ইঁদুর","🐭"],["ঈ","ঈগল","🦅"],
-    ["উ","উট","🐪"],["ঊ","ঊষা","🌅"],["ঋ","ঋষি","
+    ["উ","উট","🐪"],["ঊ","ঊষা","🌅"],["ঋ","ঋষি","🧙"],["এ","এলাচ","🌿"],
+    ["ঐ","ঐরাবত","🐘"],["ও","ওল","🍠"],["ঔ","ঔষধ","💊"]
+  ])},
+  consonant: { name: "ব্যঞ্জন", c: "#339af0", cd: "#1c7ed6", items: mk("c", [
+    ["ক","কলম","🖊️"],["খ","খরগোশ","🐰"],["গ","গরু","🐄"],["ঘ","ঘড়ি","⏰"],
+    ["চ","চাঁদ","🌙"],["ছ","ছাতা","☂️"],["জ","জাহাজ","🚢"],["ঝ","ঝরনা","💧"],
+    ["ট","টেবিল","🪑"],["ঠ","ঠোঁট","👄"],["ড","ডিম","🥚"],["ঢ","ঢাক","🥁"],
+    ["ত","তারা","🌟"],["থ","থালা","🍽️"],["দ","দই","🥛"],["ধ","ধান","🌾"],
+    ["ন","নৌকা","⛵"],["প","পাখি","🐦"],["ফ","ফুল","🌸"],["ব","বই","📖"],
+    ["ভ","ভালুক","🐻"],["ম","মাছ","🐟"],["য","যমুনা","🏞️"],["র","রথ","🛺"],
+    ["ল","লাউ","🥒"],["শ","শামুক","🐌"],["ষ","ষাঁড়","🐂"],["স","সূর্য","☀️"],["হ","হরিণ","🦌"]
+  ])},
+  kar: { name: "কার-চিহ্ন", c: "#fd7e14", cd: "#e8590c", items: mk("k", [
+    ["কা","কাক","🐦"],["কি","কিতাব","📚"],["কী","কীট","🐛"],["কু","কুকুর","🐶"],
+    ["কূ","কূপ","⛲"],["কে","কেক","🎂"],["কৈ","কৈ মাছ","🐟"],["কো","কোকিল","🐤"],["কৌ","কৌটা","🥫"]
+  ])},
+  english: { name: "English", c: "#40c057", cd: "#2b8a3e", items: mk("e", [
+    ["A","Apple","🍎"],["B","Ball","⚽"],["C","Cat","🐱"],["D","Dog","🐶"],["E","Egg","🥚"],
+    ["F","Fish","🐟"],["G","Grapes","🍇"],["H","Hat","🎩"],["I","Ice cream","🍦"],["J","Juice","🧃"],
+    ["K","Kite","🪁"],["L","Lion","🦁"],["M","Moon","🌙"],["N","Nest","🪹"],["O","Orange","🍊"],
+    ["P","Penguin","🐧"],["Q","Queen","👑"],["R","Rabbit","🐰"],["S","Sun","☀️"],["T","Tree","🌳"],
+    ["U","Umbrella","☂️"],["V","Van","🚐"],["W","Whale","🐳"],["X","Xylophone","🎵"],["Y","Yo-yo","🪀"],["Z","Zebra","🦓"]
+  ], (g, w) => `${g} for ${w}`) },
+  number: { name: "সংখ্যা", c: "#9775fa", cd: "#6741d9", items: mk("n", [
+    ["১","এক","🍎"],["২","দুই","🍎🍎"],["৩","তিন","🍎🍎🍎"],["৪","চার","🍎🍎🍎🍎"],
+    ["৫","পাঁচ","🍎🍎🍎🍎🍎"],["৬","ছয়","🍎🍎🍎🍎🍎🍎"],["৭","সাত","🍎🍎🍎🍎🍎🍎🍎"],
+    ["৮","আট","🍎🍎🍎🍎🍎🍎🍎🍎"],["৯","নয়","🍎🍎🍎🍎🍎🍎🍎🍎🍎"],["১০","দশ","🍎🍎🍎🍎🍎🍎🍎🍎🍎🍎"]
+  ], (g, w) => w) },
+  badges: { name: "⭐ সংগ্রহ", c: "#fab005", cd: "#e67700", items: null }
+};
+const BADGES = [
+  { at: 5, name: "🥉 প্রথম পা" }, { at: 20, name: "🥈 ছোট শিক্ষার্থী" },
+  { at: 40, name: "🥇 তারকা শিশু" }, { at: 60, name: "💎 সুপার লার্নার" },
+  { at: 85, name: "👑 বিজয়ী" }
+];
+const STICKERS = ["🦄","🐶","🐱","🐼","🦋","🌈","🚀","🍭","🎈","🐥"];
+const COLORS = ["#ff6b9d","#339af0","#40c057","#ffd43b","#9775fa","#fd7e14"];
+
+// ---------- অবস্থা ----------
+let learned = JSON.parse(localStorage.getItem("learned") || "[]");
+let mode = localStorage.getItem("mode") || "big";
+let cur = "vowel";
+let parentRec = false;
+let recState = null;
+let musicTimer = null;
+let musicOn = false;
+let audioCtx = null;
+
+// ---------- সময়সীমা ----------
+const todayKey = () => "used_" + new Date().toISOString().slice(0, 10);
+let usedSec = parseInt(localStorage.getItem(todayKey()) || "0", 10);
+const limitMin = () => parseInt(localStorage.getItem("limit") || "30", 10);
+function checkBlock() {
+  if (usedSec >= limitMin() * 60) document.getElementById("block").style.display = "flex";
+}
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  usedSec++;
+  localStorage.setItem(todayKey(), usedSec);
+  checkBlock();
+}, 1000);
+
+// ---------- শব্দ ----------
+function ctx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function tone(freq, dur = 0.5, vol = 0.08) {
+  const c = ctx();
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = "sine";
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0, c.currentTime);
+  g.gain.linearRampToValueAtTime(vol, c.currentTime + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+  o.connect(g).connect(c.destination);
+  o.start();
+  o.stop(c.currentTime + dur);
+}
+function toggleMusic() {
+  musicOn = !musicOn;
+  document.getElementById("musicBtn").textContent = musicOn ? "🎵 চালু" : "🎵 বন্ধ";
+  if (musicOn) {
+    const notes = [262, 294, 330, 392, 440, 523];
+    musicTimer = setInterval(() => tone(notes[Math.floor(Math.random() * notes.length)], 0.7, 0.04), 800);
+  } else {
+    clearInterval(musicTimer);
+  }
+}
+function chime() {
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.45, 0.1), i * 130));
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "bn-BD";
+  u.rate = 0.85;
+  u.pitch = 1.15;
+  speechSynthesis.speak(u);
+}
+function sayItem(it) {
+  const rec = localStorage.getItem("rec_" + it.id);
+  if (rec) new Audio(rec).play();
+  else speak(it.say);
+}
+function mascotHi() {
+  const m = document.getElementById("mascot");
+  m.textContent = "🌟";
+  speak("হ্যালো ওয়াজিহা! চলো শিখি!");
+  setTimeout(() => m.textContent = "⭐", 1200);
+}
+
+// ---------- উদযাপন ----------
+function burst(x, y) {
+  const s = document.createElement("div");
+  s.className = "burst";
+  s.textContent = "⭐";
+  s.style.left = (x - 18) + "px";
+  s.style.top = (y - 18) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1000);
+}
+function confetti(n = 60) {
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("div");
+    p.className = "confetti";
+    p.style.left = Math.random() * 100 + "vw";
+    p.style.background = COLORS[i % COLORS.length];
+    p.style.animationDuration = (2 + Math.random() * 2) + "s";
+    p.style.animationDelay = Math.random() * 0.5 + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 4500);
+  }
+}
+
+// ---------- রেকর্ডিং (অভিভাবক) ----------
+async function toggleRec(id, btn) {
+  if (recState) {
+    if (recState.id === id) recState.mr.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mr = new MediaRecorder(stream);
+    const parts = [];
+    mr.ondataavailable = e => parts.push(e.data);
+    mr.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(parts, { type: mr.mimeType });
+      const fr = new FileReader();
+      fr.onload = () => {
+        try {
+          localStorage.setItem("rec_" + id, fr.result);
+          showMsg("রেকর্ড হয়েছে ✅");
+        } catch (e) {
+          showMsg("জায়গা নেই, কিছু রেকর্ডিং মুছুন");
+        }
+        recState = null;
+        renderGrid();
+      };
+      fr.readAsDataURL(blob);
+    };
+    recState = { id, mr };
+    mr.start();
+    btn.closest(".card").classList.add("recording");
+    showMsg("বলুন... (৪ সেকেন্ড)");
+    setTimeout(() => { if (recState && recState.mr === mr && mr.state !== "inactive") mr.stop(); }, 4000);
+  } catch (e) {
+    showMsg("মাইক্রোফোন চালু করা যায়নি");
+  }
+}
+
+// ---------- অভিভাবক সেটিংস ----------
+function gate() {
+  const a = Math.floor(Math.random() * 8) + 3;
+  const b = Math.floor(Math.random() * 8) + 3;
+  const ans = prompt(`অভিভাবকের জন্য: ${a} + ${b} = ?`);
+  return ans !== null && parseInt(ans, 10) === a + b;
+}
+function toggleParent() {
+  const p = document.getElementById("parent");
+  p.style.display = p.style.display === "block" ? "none" : "block";
+}
+function setLimit() {
+  if (!gate()) return showMsg("ভুল উত্তর");
+  const v = parseInt(prompt("দৈনিক খেলার সময় (মিনিট):", limitMin()), 10);
+  if (v > 0) { localStorage.setItem("limit", v); showMsg(`সময়সীমা ${v} মিনিট`); checkBlock(); }
+}
+function toggleRecMode() {
+  if (!gate()) return showMsg("ভুল উত্তর");
+  parentRec = !parentRec;
+  showMsg(parentRec ? "রেকর্ডিং মোড চালু: কার্ডের 🎙️ চাপুন" : "রেকর্ডিং মোড বন্ধ");
+  renderGrid();
+}
+function clearRecs() {
+  if (!gate()) return showMsg("ভুল উত্তর");
+  if (!confirm("সব রেকর্ডিং মুছে যাবে। নিশ্চিত?")) return;
+  Object.keys(localStorage).filter(k => k.startsWith("rec_")).forEach(k => localStorage.removeItem(k));
+  showMsg("সব রেকর্ডিং মুছে গেছে");
+  renderGrid();
+}
+function resetToday() {
+  if (!gate()) return showMsg("ভুল উত্তর");
+  usedSec = 0;
+  localStorage.setItem(todayKey(), 0);
+  document.getElementById("block").style.display = "none";
+  showMsg("আজকের সময় রিসেট হয়েছে");
+}
+
+// ---------- ইউআই ----------
+function toggleMode() {
+  mode = mode === "big" ? "simple" : "big";
+  localStorage.setItem("mode", mode);
+  applyModeLabel();
+  renderGrid();
+}
+function applyModeLabel() {
+  document.getElementById("modeBtn").textContent = mode === "big" ? "👧 ওয়াজিহা" : "👶 ওয়াশিফা";
+}
+function showMsg(t) {
+  const m = document.getElementById("msg");
+  m.textContent = t;
+  clearTimeout(showMsg.t);
+  showMsg.t = setTimeout(() => m.textContent = "", 2500);
+}
+function renderTabs() {
+  const tabs = document.getElementById("tabs");
+  tabs.innerHTML = "";
+  Object.keys(SECTIONS).forEach(key => {
+    const s = SECTIONS[key];
+    const b = document.createElement("button");
+    b.className = "tab" + (key === cur ? " on" : "");
+    b.style.setProperty("--c", s.c);
+    b.textContent = s.name;
+    b.onclick = () => { cur = key; renderTabs(); renderGrid(); };
+    tabs.appendChild(b);
+  });
+}
+function renderProgress() {
+  const sec = SECTIONS[cur];
+  const fill = document.getElementById("fill");
+  if (!sec.items) { fill.style.width = Math.min(100, learned.length / 85 * 100) + "%"; return; }
+  const done = sec.items.filter(x => learned.includes(x.id)).length;
+  fill.style.width = (done / sec.items.length * 100) + "%";
+}
+function renderBadges() {
+  const grid = document.getElementById("grid");
+  grid.className = "badges";
+  const n = learned.length;
+  const sticks = STICKERS.slice(0, Math.min(STICKERS.length, Math.floor(n / 5)));
+  grid.innerHTML = `
+    <div class="box">⭐ মোট তারা: <b>${n}</b></div>
+    <div class="box stickers">${sticks.join(" ") || "৫টি অক্ষর শিখলে প্রথম স্টিকার পাবে!"}</div>
+    ${BADGES.map(b => `<div class="box ${n >= b.at ? "" : "locked"}">${n >= b.at ? "✅" : "🔒"} ${b.name} (${b.at} তারা)</div>`).join("")}
+  `;
+}
+function renderGrid() {
+  document.getElementById("stars").textContent = learned.length;
+  renderProgress();
+  if (cur === "badges") return renderBadges();
+
+  const sec = SECTIONS[cur];
+  const grid = document.getElementById("grid");
+  grid.className = "grid" + (mode === "simple" ? " simple" : "");
+  grid.innerHTML = "";
+
+  sec.items.forEach((it, idx) => {
+    const b = document.createElement("button");
+    b.className = "card" + (learned.includes(it.id) ? " learned" : "");
+    const color = sec.c, dark = sec.cd;
+    b.style.setProperty("--c", color);
+    b.style.setProperty("--cd", dark);
+    b.innerHTML = `<span class="glyph">${it.g}</span>
+      <span class="emoji" style="animation-delay:${(idx % 5) * 0.3}s">${it.e}</span>
+      <span class="word">${it.w}</span>`;
+
+    if (parentRec) {
+      const r = document.createElement("button");
+      r.className = "rec";
+      r.textContent = localStorage.getItem("rec_" + it.id) ? "🔊" : "🎙️";
+      r.onclick = ev => { ev.stopPropagation(); toggleRec(it.id, r); };
+      b.appendChild(r);
+    }
+
+    b.onclick = ev => {
+      b.classList.add("pop");
+      setTimeout(() => b.classList.remove("pop"), 500);
+      sayItem(it);
+      if (parentRec) return;
+      if (learned.includes(it.id)) return;
+
+      learned.push(it.id);
+      localStorage.setItem("learned", JSON.stringify(learned));
+      b.classList.add("learned");
+      chime();
+      burst(ev.clientX, ev.clientY);
+      document.getElementById("stars").textContent = learned.length;
+      renderProgress();
+
+      const badge = BADGES.find(x => x.at === learned.length);
+      if (sec.items.every(x => learned.includes(x.id))) {
+        showMsg(`🏆 ${sec.name} সব শেখা হয়ে গেছে!`);
+        confetti();
+      } else if (badge) {
+        showMsg(`নতুন ব্যাজ: ${badge.name}!`);
+        confetti(40);
+      }
+    };
+    grid.appendChild(b);
+  });
+}
+
+// ---------- শুরু ----------
+renderTabs();
+renderGrid();
+applyModeLabel();
+checkBlock();
+</script>
+</body>
+</html>
