@@ -10,8 +10,7 @@
     margin: 0; min-height: 100vh; overflow-x: hidden; user-select: none;
     font-family: "Noto Sans Bengali", "Nirmala UI", sans-serif;
     background: linear-gradient(170deg, #ffe3f0 0%, #e3f0ff 50%, #e9ffe9 100%);
-    padding: 12px; padding-top: env(safe-area-inset-top, 12px);
-    position: relative;
+    padding: 12px; padding-top: env(safe-area-inset-top, 12px); position: relative;
   }
   .bubble {
     position: fixed; border-radius: 50%; opacity: .35; pointer-events: none; z-index: 0;
@@ -74,6 +73,8 @@
     filter: drop-shadow(0 2px 2px rgba(0,0,0,.25));
   }
   .card.recording { outline: 4px solid #fa5252; }
+  .card.wrong { animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
   .glyph {
     display: block; font-size: 42px; line-height: 1.1; color: var(--c);
     text-shadow: 0 3px 0 rgba(255,255,255,.9), 0 5px 0 var(--cd), 0 8px 10px rgba(0,0,0,.2);
@@ -85,6 +86,13 @@
   .grid.simple .emoji { font-size: 60px; }
   .grid.simple .word { display: none; }
 
+  .listen {
+    grid-column: 1 / -1; border: none; border-radius: 22px; padding: 16px; font-size: 20px; font-family: inherit;
+    font-weight: 700; color: #fff; background: linear-gradient(135deg, #f06595, #7048e8);
+    box-shadow: 0 6px 0 #862e9c;
+  }
+  .listen:active { transform: translateY(4px); box-shadow: 0 2px 0 #862e9c; }
+
   .rec { position: absolute; bottom: 4px; left: 4px; border: none; background: #fff; border-radius: 50%; width: 30px; height: 30px; font-size: 15px; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
 
   .pop { animation: pop .45s; }
@@ -95,7 +103,6 @@
   .burst { position: fixed; font-size: 36px; pointer-events: none; animation: up 1s ease-out forwards; z-index: 50; }
   @keyframes up { to { transform: translateY(-120px) scale(1.4); opacity: 0; } }
 
-  .badges { display: block; }
   .badges .box { background: #fff; border-radius: 18px; padding: 12px; margin: 8px 0; font-size: 17px; box-shadow: 0 6px 12px rgba(0,0,0,.1); }
   .badges .locked { opacity: .45; }
   .stickers { font-size: 36px; text-align: center; line-height: 1.6; }
@@ -176,7 +183,17 @@ const SECTIONS = {
     ["৫","পাঁচ","🍎🍎🍎🍎🍎"],["৬","ছয়","🍎🍎🍎🍎🍎🍎"],["৭","সাত","🍎🍎🍎🍎🍎🍎🍎"],
     ["৮","আট","🍎🍎🍎🍎🍎🍎🍎🍎"],["৯","নয়","🍎🍎🍎🍎🍎🍎🍎🍎🍎"],["১০","দশ","🍎🍎🍎🍎🍎🍎🍎🍎🍎🍎"]
   ], (g, w) => w) },
-  badges: { name: "⭐ সংগ্রহ", c: "#fab005", cd: "#e67700", items: null }
+  color: { name: "রং", c: "#f03e3e", cd: "#c92a2a", items: mk("r", [
+    ["লাল","লাল","🍎"],["নীল","নীল","🔵"],["হলুদ","হলুদ","🌻"],["সবুজ","সবুজ","🍃"],
+    ["কমলা","কমলা","🍊"],["বেগুনি","বেগুনি","🍇"],["গোলাপি","গোলাপি","🌸"],
+    ["কালো","কালো","⚫"],["সাদা","সাদা","⚪"],["বাদামি","বাদামি","🌰"]
+  ], (g, w) => `${w} রং`) },
+  shape: { name: "আকৃতি", c: "#15aabf", cd: "#0c8599", items: mk("s", [
+    ["বৃত্ত","বৃত্ত","⭕"],["বর্গ","বর্গ","🟦"],["ত্রিভুজ","ত্রিভুজ","🔺"],
+    ["আয়তক্ষেত্র","আয়তক্ষেত্র","🟧"],["তারা","তারা","⭐"],["হৃদয়","হৃদয়","❤️"]
+  ], (g, w) => `${w}`) },
+  game: { name: "🎮 খেলা", c: "#f06595", cd: "#c2255c", items: null },
+  badges: { name: "🏆 সংগ্রহ", c: "#fab005", cd: "#e67700", items: null }
 };
 const BADGES = [
   { at: 5, name: "🥉 প্রথম পা" }, { at: 20, name: "🥈 ছোট শিক্ষার্থী" },
@@ -185,9 +202,11 @@ const BADGES = [
 ];
 const STICKERS = ["🦄","🐶","🐱","🐼","🦋","🌈","🚀","🍭","🎈","🐥"];
 const COLORS = ["#ff6b9d","#339af0","#40c057","#ffd43b","#9775fa","#fd7e14"];
+const TOTAL_ITEMS = Object.values(SECTIONS).filter(s => s.items).reduce((n, s) => n + s.items.length, 0);
 
 // ---------- অবস্থা ----------
 let learned = JSON.parse(localStorage.getItem("learned") || "[]");
+let bonus = parseInt(localStorage.getItem("bonus") || "0", 10);
 let mode = localStorage.getItem("mode") || "big";
 let cur = "vowel";
 let parentRec = false;
@@ -195,6 +214,9 @@ let recState = null;
 let musicTimer = null;
 let musicOn = false;
 let audioCtx = null;
+let game = { target: null, opts: [], answered: false };
+
+const total = () => learned.length + bonus;
 
 // ---------- সময়সীমা ----------
 const todayKey = () => "used_" + new Date().toISOString().slice(0, 10);
@@ -391,25 +413,85 @@ function renderTabs() {
 function renderProgress() {
   const sec = SECTIONS[cur];
   const fill = document.getElementById("fill");
-  if (!sec.items) { fill.style.width = Math.min(100, learned.length / 85 * 100) + "%"; return; }
+  if (!sec.items) {
+    fill.style.width = Math.min(100, total() / TOTAL_ITEMS * 100) + "%";
+    return;
+  }
   const done = sec.items.filter(x => learned.includes(x.id)).length;
   fill.style.width = (done / sec.items.length * 100) + "%";
 }
 function renderBadges() {
   const grid = document.getElementById("grid");
   grid.className = "badges";
-  const n = learned.length;
+  const n = total();
   const sticks = STICKERS.slice(0, Math.min(STICKERS.length, Math.floor(n / 5)));
   grid.innerHTML = `
-    <div class="box">⭐ মোট তারা: <b>${n}</b></div>
-    <div class="box stickers">${sticks.join(" ") || "৫টি অক্ষর শিখলে প্রথম স্টিকার পাবে!"}</div>
+    <div class="box">⭐ মোট তারা: <b>${n}</b> (শেখা ${learned.length} + খেলায় ${bonus})</div>
+    <div class="box stickers">${sticks.join(" ") || "৫টি তারা জমলে প্রথম স্টিকার পাবে!"}</div>
     ${BADGES.map(b => `<div class="box ${n >= b.at ? "" : "locked"}">${n >= b.at ? "✅" : "🔒"} ${b.name} (${b.at} তারা)</div>`).join("")}
   `;
 }
+function allItems() {
+  return Object.values(SECTIONS).filter(s => s.items).flatMap(s => s.items);
+}
+function shuffle(arr) {
+  return arr.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+function newQuestion() {
+  const pool = allItems();
+  game.target = pool[Math.floor(Math.random() * pool.length)];
+  const others = shuffle(pool.filter(x => x.id !== game.target.id)).slice(0, 3);
+  game.opts = shuffle([game.target, ...others]);
+  game.answered = false;
+  renderGame();
+  setTimeout(() => sayItem(game.target), 300);
+}
+function renderGame() {
+  const grid = document.getElementById("grid");
+  grid.className = "grid";
+  grid.innerHTML = "";
+
+  const listen = document.createElement("button");
+  listen.className = "listen";
+  listen.textContent = "🔊 আবার শুনুন";
+  listen.onclick = () => sayItem(game.target);
+  grid.appendChild(listen);
+
+  game.opts.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "card";
+    b.style.setProperty("--c", SECTIONS.game.c);
+    b.style.setProperty("--cd", SECTIONS.game.cd);
+    b.innerHTML = `<span class="emoji">${o.e}</span><span class="glyph" style="font-size:34px">${o.g}</span>`;
+    b.onclick = ev => {
+      if (game.answered) return;
+      if (o.id === game.target.id) {
+        game.answered = true;
+        bonus++;
+        localStorage.setItem("bonus", bonus);
+        chime();
+        burst(ev.clientX, ev.clientY);
+        confetti(40);
+        showMsg("দারুণ! ⭐");
+        document.getElementById("stars").textContent = total();
+        setTimeout(newQuestion, 1400);
+      } else {
+        b.classList.add("wrong");
+        setTimeout(() => b.classList.remove("wrong"), 450);
+        speak("আবার চেষ্টা করো");
+      }
+    };
+    grid.appendChild(b);
+  });
+}
 function renderGrid() {
-  document.getElementById("stars").textContent = learned.length;
+  document.getElementById("stars").textContent = total();
   renderProgress();
   if (cur === "badges") return renderBadges();
+  if (cur === "game") {
+    if (!game.target) newQuestion(); else renderGame();
+    return;
+  }
 
   const sec = SECTIONS[cur];
   const grid = document.getElementById("grid");
@@ -419,9 +501,8 @@ function renderGrid() {
   sec.items.forEach((it, idx) => {
     const b = document.createElement("button");
     b.className = "card" + (learned.includes(it.id) ? " learned" : "");
-    const color = sec.c, dark = sec.cd;
-    b.style.setProperty("--c", color);
-    b.style.setProperty("--cd", dark);
+    b.style.setProperty("--c", sec.c);
+    b.style.setProperty("--cd", sec.cd);
     b.innerHTML = `<span class="glyph">${it.g}</span>
       <span class="emoji" style="animation-delay:${(idx % 5) * 0.3}s">${it.e}</span>
       <span class="word">${it.w}</span>`;
@@ -446,10 +527,10 @@ function renderGrid() {
       b.classList.add("learned");
       chime();
       burst(ev.clientX, ev.clientY);
-      document.getElementById("stars").textContent = learned.length;
+      document.getElementById("stars").textContent = total();
       renderProgress();
 
-      const badge = BADGES.find(x => x.at === learned.length);
+      const badge = BADGES.find(x => x.at === total());
       if (sec.items.every(x => learned.includes(x.id))) {
         showMsg(`🏆 ${sec.name} সব শেখা হয়ে গেছে!`);
         confetti();
